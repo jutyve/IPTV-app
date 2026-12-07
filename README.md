@@ -1,6 +1,6 @@
 # IPTV Player (Python desktop app)
 
-A native desktop IPTV player written in Python and PySide6. It loads the public iptv-org M3U playlist by default, and supports search, categories, favorites, recent channels, local M3U files, a video player with full-screen playback (F11 to toggle, Esc to exit), and a saved light/dark preference.
+A native desktop IPTV player written in Python and PySide6. It loads the public iptv-org M3U playlist by default, and supports search, categories, favorites, recent channels, local M3U files, a video player with a YouTube-style full-screen control bar (play/pause, stop, exit; F11 to toggle, Esc to exit), and a saved light/dark preference. Channel results are shown in batches so very large playlists do not lock up the interface.
 
 ## Run it
 
@@ -19,6 +19,6 @@ The first launch downloads the default playlist. Paste another M3U URL in the so
 
 ## Playback notes
 
-PySide6 uses the Qt Multimedia backend available on the operating system. HLS/M3U8 playback depends on the installed Qt/FFmpeg backend and on the broadcaster's stream being online and reachable. Some channels may be region-restricted or may not support desktop playback. If the built-in Qt player gets an HTTP 403, use **Open in VLC** under the player; some broadcasters accept VLC's request headers while rejecting Qt's. A 403 can also mean the stream is intentionally blocked, expired, or unavailable in your region.
+When VLC is installed, playback uses its embedded libVLC engine with a shorter live-stream cache; this is generally smoother than Qt's generic FFmpeg backend. Install VLC Media Player (matching your Python architecture) for that engine. Without libVLC, the app falls back to Qt Multimedia. HLS/M3U8 playback still depends on the broadcaster being online and reachable. Some channels may be region-restricted. **Open in VLC** launches the selected stream in the desktop VLC app; HTTP 403 can mean the broadcaster rejected the request, the stream expired, or it is unavailable in your region.
 
 This is a Python desktop app (not a website). To build a distributable executable, install PyInstaller and package `app.py` with the Qt Multimedia plugins included; commands and Qt plugin bundling vary by platform. This desktop build does not currently produce an iOS or Android app.
