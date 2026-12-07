@@ -26,6 +26,10 @@ try:
 except ImportError:
     vlc_module = None
 
+
+class BackendSignals(QObject):
+    vlc_error = Signal(str)
+
 DEFAULT_PLAYLIST = "https://iptv-org.github.io/iptv/index.m3u"
 APP_DIR = Path.home() / ".iptv-player"
 SETTINGS_FILE = APP_DIR / "settings.json"
@@ -251,8 +255,11 @@ class IPTVWindow(QMainWindow):
         self.player.setAudioOutput(self.audio)
         self.libvlc_instance = None
         self.libvlc_player = None
+        self.vlc_init_error = ""
         self.vlc_dll_handle = None
-        if vlc_module is not None:
+        if vlc_module is None:
+            self.vlc_init_error = "python-vlc package is not installed"
+        else:
             try:
                 if sys.platform == "win32":
                     roots = [os.environ.get("ProgramFiles", "C:\\Program Files"), os.environ.get("ProgramFiles(x86)", "C:\\Program Files (x86)")]
@@ -266,13 +273,21 @@ class IPTVWindow(QMainWindow):
                     "--no-video-title-show", "--quiet", "--network-caching=800", "--live-caching=800"
                 )
                 self.libvlc_player = self.libvlc_instance.media_player_new()
+                self.backend_signals = BackendSignals()
+                self.backend_signals.vlc_error.connect(self.vlc_playback_error)
+                self.vlc_event_callback = lambda _event: self.backend_signals.vlc_error.emit("VLC could not open this stream. It may be offline, blocked, or require different access headers.")
+                event_manager = self.libvlc_player.event_manager()
+                event_manager.event_attach(vlc_module.EventType.MediaPlayerEncounteredError, self.vlc_event_callback)
                 self.bind_video_surface()
-            except Exception:
+            except Exception as exc:
+                self.vlc_init_error = str(exc) or type(exc).__name__
                 self.libvlc_player = None
                 self.libvlc_instance = None
         if self.libvlc_player is None:
             self.player.setVideoOutput(self.video)
-        self.engine_label = QLabel("VLC engine · faster live buffering" if self.libvlc_player else "Qt Multimedia engine · install VLC for the VLC playback engine", objectName="muted")
+        engine_text = "VLC engine · low-latency live playback" if self.libvlc_player else "Qt player fallback · VLC runtime unavailable"
+        self.engine_label = QLabel(engine_text, objectName="muted")
+        self.engine_label.setToolTip(self.vlc_init_error or "VLC playback engine is active")
         self.player.errorOccurred.connect(self.player_error)
         self.player.playbackStateChanged.connect(self.update_play_button)
         self.playback_timer = QTimer(self)
@@ -314,7 +329,7 @@ class IPTVWindow(QMainWindow):
         split.setSizes([420, 720])
         layout.addWidget(split, 1)
 
-        self.statusBar().showMessage("Ready")
+        self.statusBar().showMessage("Ready" if self.libvlc_player else f"Using Qt fallback — VLC engine unavailable: {self.vlc_init_error}")
         QShortcut(QKeySequence("Ctrl+F"), self).activated.connect(self.search.setFocus)
         QShortcut(QKeySequence("Space"), self).activated.connect(self.toggle_play)
         QShortcut(QKeySequence("F11"), self).activated.connect(self.toggle_fullscreen)
@@ -594,6 +609,9 @@ class IPTVWindow(QMainWindow):
             self.statusBar().showMessage(f"Opened {self.current.name} in VLC", 5000)
         except OSError as exc:
             QMessageBox.warning(self, "Could not launch VLC", str(exc))
+
+    def vlc_playback_error(self, message: str):
+        self.statusBar().showMessage(message + " Try the external Open in VLC button or another channel.", 15000)
 
     def player_error(self, _error, message):
         if message:
