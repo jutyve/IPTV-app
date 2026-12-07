@@ -1,6 +1,6 @@
 # IPTV Player (Python desktop app)
 
-A native desktop IPTV player written in Python and PySide6. It loads the public iptv-org M3U playlist by default, and supports search, categories, favorites, recent channels, local M3U files, a video player, and a saved light/dark preference.
+A native desktop IPTV player written in Python and PySide6. It loads the public iptv-org M3U playlist by default, and supports search, categories, favorites, recent channels, local M3U files, a video player with full-screen playback (F11 to toggle, Esc to exit), and a saved light/dark preference.
 
 ## Run it
 
