@@ -184,6 +184,10 @@ class IPTVWindow(QMainWindow):
         self.pause_button.clicked.connect(self.toggle_play)
         self.stop_button = QPushButton("Stop")
         self.stop_button.clicked.connect(self.player.stop)
+        self.fullscreen_button = QPushButton("⛶ Full screen")
+        self.fullscreen_button.setToolTip("Toggle video full screen (F11 / Esc)")
+        self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
+        self.video.fullScreenChanged.connect(self.update_fullscreen_button)
         self.vlc_button = QPushButton("Open in VLC")
         self.vlc_button.setToolTip("Try this stream in VLC, which may support the broadcaster's required HTTP headers")
         self.vlc_button.setEnabled(False)
@@ -195,6 +199,7 @@ class IPTVWindow(QMainWindow):
         self.volume.valueChanged.connect(lambda value: self.audio.setVolume(value / 100))
         controls.addWidget(self.pause_button)
         controls.addWidget(self.stop_button)
+        controls.addWidget(self.fullscreen_button)
         controls.addWidget(self.vlc_button)
         controls.addStretch(1)
         controls.addWidget(QLabel("Volume"))
@@ -210,6 +215,7 @@ class IPTVWindow(QMainWindow):
         self.statusBar().showMessage("Ready")
         QShortcut(QKeySequence("Ctrl+F"), self).activated.connect(self.search.setFocus)
         QShortcut(QKeySequence("Space"), self).activated.connect(self.toggle_play)
+        QShortcut(QKeySequence("F11"), self).activated.connect(self.toggle_fullscreen)
         open_action = QAction("Open M3U…", self)
         open_action.setShortcut(QKeySequence.Open)
         open_action.triggered.connect(self.open_file)
@@ -348,6 +354,19 @@ class IPTVWindow(QMainWindow):
             self.player.play()
         else:
             self.play_selected()
+
+    def toggle_fullscreen(self):
+        self.video.setFullScreen(not self.video.isFullScreen())
+
+    def update_fullscreen_button(self, fullscreen: bool):
+        self.fullscreen_button.setText("⛶ Exit full screen" if fullscreen else "⛶ Full screen")
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape and self.video.isFullScreen():
+            self.video.setFullScreen(False)
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def update_play_button(self, state):
         self.pause_button.setText("Ⅱ  Pause" if state == QMediaPlayer.PlaybackState.PlayingState else "▶  Play")
