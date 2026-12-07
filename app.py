@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -181,6 +184,10 @@ class IPTVWindow(QMainWindow):
         self.pause_button.clicked.connect(self.toggle_play)
         self.stop_button = QPushButton("Stop")
         self.stop_button.clicked.connect(self.player.stop)
+        self.vlc_button = QPushButton("Open in VLC")
+        self.vlc_button.setToolTip("Try this stream in VLC, which may support the broadcaster's required HTTP headers")
+        self.vlc_button.setEnabled(False)
+        self.vlc_button.clicked.connect(self.open_in_vlc)
         self.volume = QSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0, 100)
         self.volume.setValue(65)
@@ -188,6 +195,7 @@ class IPTVWindow(QMainWindow):
         self.volume.valueChanged.connect(lambda value: self.audio.setVolume(value / 100))
         controls.addWidget(self.pause_button)
         controls.addWidget(self.stop_button)
+        controls.addWidget(self.vlc_button)
         controls.addStretch(1)
         controls.addWidget(QLabel("Volume"))
         controls.addWidget(self.volume)
@@ -324,6 +332,7 @@ class IPTVWindow(QMainWindow):
         if not channel:
             return
         self.current = channel
+        self.vlc_button.setEnabled(True)
         self.now_label.setText(channel.name)
         self.player.setSource(QUrl(channel.url))
         self.player.play()
@@ -360,9 +369,41 @@ class IPTVWindow(QMainWindow):
         self.save_settings()
         self.refresh_channel_list()
 
+    def _find_vlc(self):
+        candidate = shutil.which("vlc") or shutil.which("vlc.exe")
+        if candidate:
+            return candidate
+        if sys.platform == "win32":
+            roots = [os.environ.get("ProgramFiles", "C:\\Program Files"), os.environ.get("ProgramFiles(x86)", "C:\\Program Files (x86)")]
+            for root in roots:
+                path = Path(root) / "VideoLAN" / "VLC" / "vlc.exe"
+                if path.is_file():
+                    return str(path)
+        elif sys.platform == "darwin":
+            path = Path("/Applications/VLC.app/Contents/MacOS/VLC")
+            if path.is_file():
+                return str(path)
+        return None
+
+    def open_in_vlc(self):
+        if not self.current:
+            return
+        vlc = self._find_vlc()
+        if not vlc:
+            QMessageBox.information(self, "VLC not found", "Install VLC Media Player, then try this again. Some broadcasters reject the built-in player but allow VLC.")
+            return
+        try:
+            subprocess.Popen([vlc, self.current.url], close_fds=(sys.platform != "win32"))
+            self.statusBar().showMessage(f"Opened {self.current.name} in VLC", 5000)
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not launch VLC", str(exc))
+
     def player_error(self, _error, message):
         if message:
-            self.statusBar().showMessage(f"Stream error: {message}", 10000)
+            if "403" in message or "Forbidden" in message:
+                self.statusBar().showMessage("The broadcaster denied this request (HTTP 403). Try Open in VLC; the stream may also be region-restricted or offline.", 15000)
+            else:
+                self.statusBar().showMessage(f"Stream error: {message}", 10000)
 
     def closeEvent(self, event):
         self.player.stop()

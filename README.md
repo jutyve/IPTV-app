@@ -19,6 +19,6 @@ The first launch downloads the default playlist. Paste another M3U URL in the so
 
 ## Playback notes
 
-PySide6 uses the Qt Multimedia backend available on the operating system. HLS/M3U8 playback depends on the installed Qt/FFmpeg backend and on the broadcaster's stream being online and reachable. Some channels may be region-restricted or may not support desktop playback.
+PySide6 uses the Qt Multimedia backend available on the operating system. HLS/M3U8 playback depends on the installed Qt/FFmpeg backend and on the broadcaster's stream being online and reachable. Some channels may be region-restricted or may not support desktop playback. If the built-in Qt player gets an HTTP 403, use **Open in VLC** under the player; some broadcasters accept VLC's request headers while rejecting Qt's. A 403 can also mean the stream is intentionally blocked, expired, or unavailable in your region.
 
 This is a Python desktop app (not a website). To build a distributable executable, install PyInstaller and package `app.py` with the Qt Multimedia plugins included; commands and Qt plugin bundling vary by platform. This desktop build does not currently produce an iOS or Android app.
